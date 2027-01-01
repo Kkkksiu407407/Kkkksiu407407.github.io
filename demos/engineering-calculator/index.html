@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工程計算小工具 — 歐姆定律・功率・電壓降</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#0f172a;color:#e2e8f0;padding:24px 16px}
+.wrap{max-width:720px;margin:0 auto}h1{font-size:26px;margin:0 0 6px}.sub{color:#94a3b8;margin-bottom:24px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:20px;margin-bottom:18px}
+.card h2{font-size:18px;margin:0 0 14px;color:#38bdf8}
+label{display:block;font-size:13px;color:#94a3b8;margin:10px 0 4px}
+input,select{width:100%;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.result{margin-top:16px;background:#0f172a;border:1px dashed #38bdf8;border-radius:10px;padding:14px;font-size:17px;line-height:1.7}
+.result b{color:#38bdf8}.note{font-size:12px;color:#64748b;margin-top:10px;line-height:1.6}
+a{color:#38bdf8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>⚡ 工程計算小工具</h1>
+<p class="sub">機電工程常用計算，即入即計，唔使安裝、離線都用得。</p>
+
+<div class="card">
+<h2>歐姆定律 / 功率</h2>
+<div class="row">
+<div><label>電壓 V（伏特）</label><input id="v" type="number" value="220" step="any"></div>
+<div><label>電流 I（安培）</label><input id="i" type="number" value="10" step="any"></div>
+<div><label>電阻 R（歐姆）</label><input id="r" type="number" placeholder="留空自動計" step="any"></div>
+<div><label>功率因數 PF</label><input id="pf" type="number" value="1" step="0.01" min="0" max="1"></div>
+</div>
+<div class="result" id="ohmResult"></div>
+</div>
+
+<div class="card">
+<h2>電纜電壓降估算（單相）</h2>
+<div class="row">
+<div><label>電流 I（安培）</label><input id="ci" type="number" value="16" step="any"></div>
+<div><label>電纜長度（米，單程）</label><input id="len" type="number" value="30" step="any"></div>
+<div><label>導體截面（mm²）</label>
+<select id="area"><option>1.5</option><option>2.5</option><option selected>4</option><option>6</option><option>10</option><option>16</option><option>25</option></select></div>
+<div><label>導體物料</label>
+<select id="mat"><option value="0.0175" selected>銅</option><option value="0.0282">鋁</option></select></div>
+<div><label>供電電壓（伏特）</label><input id="cv" type="number" value="220" step="any"></div>
+</div>
+<div class="result" id="dropResult"></div>
+<p class="note">估算公式：電壓降 = 2 × I × ρ × L ÷ A（ρ 為電阻率）。結果只供初步參考，實際設計須按機電工程署《電力（線路）規例工作守則》及製造商數據核實，並由註冊電業工程人員確認。</p>
+</div>
+
+<div class="card">
+<h2>三相功率</h2>
+<div class="row">
+<div><label>線電壓（伏特）</label><input id="tv" type="number" value="380" step="any"></div>
+<div><label>線電流（安培）</label><input id="ti" type="number" value="32" step="any"></div>
+<div><label>功率因數 PF</label><input id="tpf" type="number" value="0.85" step="0.01" min="0" max="1"></div>
+</div>
+<div class="result" id="threeResult"></div>
+</div>
+
+<p class="note"><a href="../../index.html">← 返回作品集</a></p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?null:v};
+const fmt=(n,d=2)=>n===null||!isFinite(n)?'—':n.toLocaleString('zh-HK',{maximumFractionDigits:d});
+function calc(){
+  let V=num('v'),I=num('i'),R=num('r'),PF=num('pf')??1;
+  if(R===null&&V!==null&&I)I!==0&&(R=V/I);
+  if(V===null&&I!==null&&R!==null)V=I*R;
+  if(I===null&&V!==null&&R)R!==0&&(I=V/R);
+  const P=(V!==null&&I!==null)?V*I*PF:null;
+  $('ohmResult').innerHTML=`電阻 R = <b>${fmt(R)} Ω</b><br>功率 P = V × I × PF = <b>${fmt(P)} W</b>（${fmt(P===null?null:P/1000,3)} kW）`;
+  const CI=num('ci'),L=num('len'),A=parseFloat($('area').value),rho=parseFloat($('mat').value),CV=num('cv');
+  const drop=(CI!==null&&L!==null)?2*CI*rho*L/A:null;
+  const pct=(drop!==null&&CV)?drop/CV*100:null;
+  const verdict=pct===null?'':(pct<=4?'✅ 在一般 4% 參考限值內':'⚠️ 超過一般 4% 參考限值，建議加大截面或縮短線路');
+  $('dropResult').innerHTML=`電壓降 ≈ <b>${fmt(drop)} V</b>（${fmt(pct)}%）<br>${verdict}`;
+  const TV=num('tv'),TI=num('ti'),TPF=num('tpf')??1;
+  const TP=(TV!==null&&TI!==null)?Math.sqrt(3)*TV*TI*TPF:null;
+  $('threeResult').innerHTML=`三相功率 P = √3 × V × I × PF = <b>${fmt(TP)} W</b>（${fmt(TP===null?null:TP/1000,2)} kW）`;
+}
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',calc));
+calc();
+</script>
+</body>
+</html>
