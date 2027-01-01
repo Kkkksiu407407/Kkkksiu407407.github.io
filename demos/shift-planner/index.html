@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更表小工具 — 月曆排更</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#f8fafc;color:#0f172a;padding:24px 16px}
+.wrap{max-width:760px;margin:0 auto}h1{font-size:26px;margin:0 0 6px}.sub{color:#64748b;margin-bottom:20px}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+button{padding:8px 16px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:15px}
+button:hover{background:#e2e8f0}.month{font-size:20px;font-weight:700;min-width:150px;text-align:center}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.legend button{border:2px solid transparent}.legend button.active{border-color:#0f172a}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dow{text-align:center;font-size:13px;color:#64748b;padding:4px 0}
+.day{background:#fff;border:1px solid #e2e8f0;border-radius:10px;min-height:72px;padding:8px;cursor:pointer}
+.day:hover{border-color:#38bdf8}.day.empty{background:transparent;border:none;cursor:default}
+.day .n{font-weight:700}.day .tag{font-size:12px;margin-top:6px;display:inline-block;padding:2px 8px;border-radius:99px}
+.day.today{outline:2px solid #f59e0b}
+.summary{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-top:18px;line-height:1.9}
+.note{font-size:12px;color:#94a3b8;margin-top:12px;line-height:1.6}a{color:#0284c7}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🗓️ 更表小工具</h1>
+<p class="sub">揀好更種，㩒日期就排到更；資料儲存在自己部機，唔使註冊。</p>
+
+<div class="legend" id="legend"></div>
+<div class="bar">
+<button id="prev">← 上個月</button>
+<div class="month" id="monthLabel"></div>
+<button id="next">下個月 →</button>
+<button id="clear" style="margin-left:auto">清除本月</button>
+</div>
+<div class="grid" id="grid"></div>
+<div class="summary" id="summary"></div>
+<p class="note">資料以 localStorage 儲存在瀏覽器，清除瀏覽資料會一併刪除。<br><a href="../../index.html">← 返回作品集</a></p>
+</div>
+<script>
+const TYPES=[
+ {id:'work-a',label:'上班（地點A）',bg:'#dbeafe',fg:'#1d4ed8'},
+ {id:'work-b',label:'上班（地點B）',bg:'#dcfce7',fg:'#15803d'},
+ {id:'leave',label:'額外假',bg:'#fef9c3',fg:'#a16207'},
+ {id:'rest',label:'休假',bg:'#fee2e2',fg:'#b91c1c'},
+ {id:'class',label:'上堂',bg:'#ede9fe',fg:'#6d28d9'},
+ {id:'none',label:'清除',bg:'#f1f5f9',fg:'#475569'}
+];
+let selected='work-a';
+let view=new Date();view.setDate(1);
+const store=JSON.parse(localStorage.getItem('shift-planner')||'{}');
+const legend=document.getElementById('legend');
+TYPES.forEach(t=>{
+  const b=document.createElement('button');b.textContent=t.label;
+  b.style.background=t.bg;b.style.color=t.fg;
+  if(t.id===selected)b.classList.add('active');
+  b.onclick=()=>{selected=t.id;[...legend.children].forEach(x=>x.classList.remove('active'));b.classList.add('active')};
+  legend.appendChild(b);
+});
+const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+function render(){
+  const y=view.getFullYear(),m=view.getMonth();
+  document.getElementById('monthLabel').textContent=`${y}年${m+1}月`;
+  const grid=document.getElementById('grid');grid.innerHTML='';
+  ['一','二','三','四','五','六','日'].forEach(d=>{const e=document.createElement('div');e.className='dow';e.textContent='星期'+d;grid.appendChild(e)});
+  const first=(new Date(y,m,1).getDay()+6)%7;
+  const days=new Date(y,m+1,0).getDate();
+  const today=new Date();
+  for(let i=0;i<first;i++){const e=document.createElement('div');e.className='day empty';grid.appendChild(e)}
+  const counts={};
+  for(let d=1;d<=days;d++){
+    const e=document.createElement('div');e.className='day';
+    if(y===today.getFullYear()&&m===today.getMonth()&&d===today.getDate())e.classList.add('today');
+    const k=key(y,m,d),t=TYPES.find(x=>x.id===store[k]);
+    e.innerHTML=`<span class="n">${d}</span>`+(t&&t.id!=='none'?`<br><span class="tag" style="background:${t.bg};color:${t.fg}">${t.label}</span>`:'');
+    if(t)counts[t.label]=(counts[t.label]||0)+1;
+    e.onclick=()=>{if(selected==='none')delete store[k];else store[k]=selected;localStorage.setItem('shift-planner',JSON.stringify(store));render()};
+    grid.appendChild(e);
+  }
+  const lines=Object.entries(counts).map(([k,v])=>`${k}：<b>${v}</b> 日`).join('　');
+  document.getElementById('summary').innerHTML=`<b>${y}年${m+1}月統計</b><br>${lines||'未排更，揀更種再㩒日期開始。'}`;
+}
+document.getElementById('prev').onclick=()=>{view.setMonth(view.getMonth()-1);render()};
+document.getElementById('next').onclick=()=>{view.setMonth(view.getMonth()+1);render()};
+document.getElementById('clear').onclick=()=>{
+  const y=view.getFullYear(),m=view.getMonth();
+  Object.keys(store).forEach(k=>{if(k.startsWith(`${y}-${String(m+1).padStart(2,'0')}`))delete store[k]});
+  localStorage.setItem('shift-planner',JSON.stringify(store));render();
+};
+render();
+</script>
+</body>
+</html>
